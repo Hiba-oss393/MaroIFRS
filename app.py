@@ -24,6 +24,8 @@ import moteur_consolidation as moteur
 import titres_participation as tpart
 import assistant_ia
 import espaces
+import etats_ifrs as eifrs
+import rapport_etats_ifrs as ret
 import mobile_qr
 import couverture_normes as cn
 import grand_livre as gl
@@ -3131,6 +3133,99 @@ def lire_pdf_precedent(octets):
     return df_
 
 
+@st.cache_data(show_spinner=False, max_entries=4)
+def _balance_precedente_cache(octets):
+    """Balance de l'exercice précédent (états de synthèse PDF), mise en cache : le PDF n'est relu qu'une fois."""
+    return preparer_balance(lire_pdf_precedent(octets))
+
+
+def details_ifrs(df, taux_id=0.20):
+    """Montants (milliers) que `etats_consolides` ne détaille pas et dont les états IFRS complets ont besoin : variation de stocks, charges financières, passif d'impôt différé."""
+    s_ = lambda *p: solde(df, *p)
+    k_ = lambda x: round(x / un.diviseur_vers_milliers(_UNITE['i']))
+    nonval, preg = max(s_("21", "281"), 0.0), max(-s_("135"), 0.0)
+    id_net = nonval * taux_id - preg * taux_id
+    return {"var_stock_produits": k_(-s_("713")), "var_stock_achats": k_(-s_("6114", "6124")),
+            "charges_financieres": k_(-s_("63")), "dtl": k_(max(-id_net, 0.0))}
+
+
+def etats_ifrs_complets(df, conso, nb_actions, taux_id, fichier=None, at=None, dividendes=0.0):
+    """Cinq états IFRS (situation, résultat net, résultat global, variations des capitaux propres, flux). Le flux utilise l'exercice précédent si le PDF d'états de synthèse le porte."""
+    conso = dict(conso)
+    conso["details"] = details_ifrs(df, taux_id)
+    conso_n1 = None
+    try:
+        if fichier is not None and not hasattr(fichier, "fichiers") and str(fichier.name).lower().endswith(".pdf") and (at or {}).get("etats_synthese"):
+            df_n1 = _balance_precedente_cache(fichier.getvalue())
+            conso_n1 = etats_consolides(df_n1, taux_id, 0, conso.get("dispo"))
+            conso_n1["details"] = details_ifrs(df_n1, taux_id)
+    except Exception:
+        conso_n1 = None          # exercice précédent illisible : le tableau des flux est simplement non établi (raison affichée)
+    return eifrs.construire(conso, nb_actions, dividendes, conso_n1)
+
+
+def _tableau_etat_ifrs(lignes):
+    t_, types_ = eifrs.en_dataframe(lignes)
+
+    def style_ligne(row):
+        ty = types_[row.name]
+        if ty == "total":
+            return ["font-weight:800;background-color:#C9DDE1"] * len(row)
+        if ty == "sous-total":
+            return ["font-weight:700;background-color:#DDEBED"] * len(row)
+        if ty == "titre":
+            return ["font-weight:800;background-color:#F1F4F5;color:#0F4C5C"] * len(row)
+        return [""] * len(row)
+    sty = t_.style.apply(style_ligne, axis=1).set_properties(subset=["Milliers de MAD"], **{"text-align": "right"})
+    st.dataframe(sty, hide_index=True, use_container_width=True, height=min(36 * (len(t_) + 1) + 6, 900))
+
+
+def afficher_etats_ifrs(res):
+    """Les cinq états financiers IFRS dans la présentation du modèle (IAS 1). Montants en milliers de dirhams."""
+    noms = ["Situation financière", "Résultat net", "Résultat global", "Variations des capitaux propres", "Flux de trésorerie"]
+    onglets = st.tabs(noms)
+    with onglets[0]:
+        if res["situation"]:
+            _tableau_etat_ifrs(res["situation"]["lignes"])
+            if abs(res["situation"]["ecart"]) > 1:
+                st.warning(f"Total des actifs et total des capitaux propres et passifs diffèrent de {res['situation']['ecart']:,.0f} milliers de MAD : vérifiez les comptes importés.".replace(",", " "))
+        else:
+            st.info("Importez le bilan (actif et passif) pour établir l'état de la situation financière.")
+    with onglets[1]:
+        if res["resultat"]:
+            _tableau_etat_ifrs(res["resultat"]["lignes"])
+            st.caption("Classement par nature. Les éléments « non courants » du CGNC sont reclassés dans les autres produits et charges (IAS 1.87). "
+                       "Les rubriques « – » ne sont pas chiffrables à partir des comptes CGNC.")
+        else:
+            st.info("Importez le CPC pour établir l'état du résultat net.")
+    with onglets[2]:
+        if res["resultat_global"]:
+            _tableau_etat_ifrs(res["resultat_global"]["lignes"])
+            st.caption("Les autres éléments du résultat global (réévaluations, écarts actuariels, couvertures, écarts de conversion) ne se déduisent pas d'une "
+                       "balance CGNC : ils restent « – » tant qu'ils ne sont pas renseignés ; le résultat global est alors égal au résultat net.")
+        else:
+            st.info("Importez le CPC pour établir l'état du résultat global.")
+    with onglets[3]:
+        if res["variations_cp"]:
+            st.dataframe(eifrs.variations_en_dataframe(res["variations_cp"]), hide_index=True, use_container_width=True)
+            st.caption("Le solde d'ouverture est DÉDUIT : clôture − résultat + dividendes. Aucune augmentation de capital ni autre mouvement n'est supposé ; "
+                       "saisissez les dividendes versés ci-dessus s'il y en a.")
+        else:
+            st.info("Importez le bilan et le CPC pour établir le tableau des variations des capitaux propres.")
+    with onglets[4]:
+        if res["flux"]:
+            _tableau_etat_ifrs(res["flux"]["lignes"])
+            if abs(res["flux"]["ecart"]) > 1:
+                st.warning(f"Écart de {res['flux']['ecart']:,.0f} milliers de MAD entre les flux et la variation de trésorerie des deux bilans : "
+                           "un des deux bilans n'est pas équilibré.".replace(",", " "))
+            else:
+                st.success("Variation de trésorerie des flux = variation de trésorerie des deux bilans.")
+            st.caption("Méthode indirecte déduite des bilans N et N-1 : les dividendes et autres mouvements de capitaux propres sont déduits, "
+                       "les acquisitions d'immobilisations sont estimées (variation de l'actif immobilisé + dotations).")
+        else:
+            st.warning("Tableau des flux de trésorerie non établi. " + res["raison_flux"])
+
+
 @st.cache_data(show_spinner=False, max_entries=8)
 def factures_cache(elements, sens_defaut):
     return extraire_factures(elements, sens_defaut)
@@ -3156,21 +3251,33 @@ def traitements_cache(df_, constats_, choix_, taux_):
 
 
 @st.cache_data(show_spinner=False, max_entries=4)
-def rapport_detaille_pdf_cache(rap_):
-    return rapport_final.construire_pdf(rap_)
+def rapport_detaille_pdf_cache(rap_, etats_=None):
+    """PDF du rapport détaillé + annexe des états financiers IFRS (comptes convertis) si disponibles."""
+    pdf_ = rapport_final.construire_pdf(rap_)
+    return ret.ajouter_au_pdf(pdf_, etats_, rap_.get("fichier") or "", strict=True) if etats_ else pdf_
 
 
 @st.cache_data(show_spinner=False, max_entries=4)
-def rapport_detaille_excel_cache(rap_):
-    return rapport_final.construire_excel(rap_)
+def rapport_detaille_excel_cache(rap_, etats_=None):
+    """Classeur du rapport détaillé + une feuille par état financier IFRS (comptes convertis) si disponibles."""
+    xlsx_ = rapport_final.construire_excel(rap_)
+    return ret.ajouter_a_excel(xlsx_, etats_, strict=True) if etats_ else xlsx_
 
 
-def _en_cache(fonction_cache, fonction_directe, rap_):
-    """Utilise la version mémorisée ; si le contenu ne peut pas être mémorisé, construit le fichier directement (résultat identique)."""
+def _en_cache(fonction_cache, fonction_directe, rap_, etats_=None):
+    """Utilise la version mémorisée ; si le contenu ne peut pas être mémorisé, construit le fichier directement (résultat identique).
+    Si les états IFRS ne peuvent pas être ajoutés, le rapport d'origine est livré et la raison est mémorisée pour être affichée (jamais d'échec silencieux)."""
     try:
-        return fonction_cache(rap_)
+        return fonction_cache(rap_, etats_)
     except Exception:
-        return fonction_directe(rap_)
+        sortie_ = fonction_directe(rap_)
+        if etats_:
+            try:
+                sortie_ = (ret.ajouter_au_pdf(sortie_, etats_, rap_.get("fichier") or "", strict=True) if fonction_directe is rapport_final.construire_pdf
+                           else ret.ajouter_a_excel(sortie_, etats_, strict=True))
+            except Exception as e_:
+                st.session_state["annexe_ifrs_erreur"] = str(e_)
+        return sortie_
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -3370,6 +3477,8 @@ def barre_navigation():
             _codes = list(i18n.LANGUES)
             st.selectbox("Langue", _codes, index=_codes.index(st.session_state.get("lang", "fr")), format_func=lambda c: i18n.LANGUES[c],
                          key="langue_ui", label_visibility="collapsed", on_change=changer_langue_ui)
+    with st.container(key="flottants"):       # boutons colorés fixés à droite : accès direct aux espaces client et admin
+        st.markdown(ui.boutons_flottants(actif, lambda t: i18n.tr(t, st.session_state.get("lang", "fr"))), unsafe_allow_html=True)
     if ouvert:
         st.button("Fermer le menu", key="nav_scrim", on_click=fermer_menu)          # fond assombri : un clic à côté du menu le referme
         with st.container(key="tiroir"):
@@ -3495,6 +3604,7 @@ with t_norm:
 # ---------------- TRANSFORMATION ----------------
 df = None
 conso = None
+etats_ifrs_res = None
 res_statuts = None
 fichier = None
 cgnc_df = None
@@ -4527,10 +4637,11 @@ with t_res:
                     st.markdown("- **Information manquante** — " + x_)
                 for x_ in non_executes:
                     st.markdown("- *Contrôle non exécuté ou non applicable* — " + x_)
-        st.markdown("#### État de situation financière (IAS 1)")
-        st.dataframe(etat.style.format({"Montant": "{:,.0f}"}), hide_index=True, use_container_width=True)
-        st.write(f"Total actif : **{m(actif)}** | Total passif : **{m(passif)}**")
         dispo_c = conso_disponible(inventaire)
+        if not dispo_c:
+            st.markdown("#### État de situation financière (IAS 1)")
+            st.dataframe(etat.style.format({"Montant": "{:,.0f}"}), hide_index=True, use_container_width=True)
+            st.write(f"Total actif : **{m(actif)}** | Total passif : **{m(passif)}**")
         conso = None
         if dispo_c:
             st.markdown("#### Comptes sociaux retraités selon les normes IFRS, société seule (milliers de dirhams)")
@@ -4542,7 +4653,13 @@ with t_res:
             nb_act = (q2_.number_input("Nombre d'actions (pour le résultat par action, facultatif)", 0, 10**10, 0, step=1000, key="nb_actions")
                       if "cpc" in dispo_c else 0)
             conso = etats_consolides(df, taux_conso, nb_act, dispo_c)
-            afficher_conso(conso)
+            st.markdown("#### États financiers IFRS (présentation du modèle IAS 1)")
+            st.caption("Après conversion CGNC → IFRS, société seule. Montants en milliers de dirhams ; rubriques du modèle « États financiers consolidés types IFRS 2025 ».")
+            div_ = st.number_input("Dividendes versés au cours de l'exercice (milliers de MAD, facultatif)", 0.0, 10.0**12, 0.0, step=100.0, key="div_ifrs")
+            etats_ifrs_res = etats_ifrs_complets(df, conso, nb_act, taux_conso, fichier, at_aff, div_)
+            afficher_etats_ifrs(etats_ifrs_res)
+            with st.expander("Autre présentation : comptes sociaux retraités (bilan actif / passif, compte de résultat, retraitements)"):
+                afficher_conso(conso)
         else:
             st.info("Les comptes consolidés ne sont pas produits pour ce type de document (factures, ESG, tableau de financement, ETIC). "
                     "Importez une balance, un bilan ou un CPC pour les obtenir.")
@@ -4591,15 +4708,22 @@ with t_res:
                        "contrôles, constats et retraitements par norme, état de situation financière, fiscalité, IAS 12 et IAS 36 si calculés, comptes consolidés et "
                        "comparaison avec les comptes publiés. Le PDF a un sommaire ; l'Excel a une feuille par partie. Aucun chiffre n'est modifié.")
             if rap is not None:
+                st.session_state.pop("annexe_ifrs_erreur", None)
                 try:
                     st.markdown(sc.bandeau_statut_html(*rap["statut"], source="Même statut que celui du rapport et de la page Conversion."), unsafe_allow_html=True)
                     u1, u2 = st.columns(2)
-                    u1.download_button("Rapport MaroIFRS – PDF", _en_cache(rapport_detaille_pdf_cache, rapport_final.construire_pdf, rap),
+                    u1.download_button("Rapport MaroIFRS – PDF", _en_cache(rapport_detaille_pdf_cache, rapport_final.construire_pdf, rap, etats_ifrs_res),
                                        "rapport_maroifrs.pdf", "application/pdf", icon=":material/picture_as_pdf:",
                                        use_container_width=True, key="dl_unique_pdf", type="primary")
-                    u2.download_button("Rapport MaroIFRS – Excel", _en_cache(rapport_detaille_excel_cache, rapport_final.construire_excel, rap),
+                    u2.download_button("Rapport MaroIFRS – Excel", _en_cache(rapport_detaille_excel_cache, rapport_final.construire_excel, rap, etats_ifrs_res),
                                        "rapport_maroifrs.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                        icon=":material/table_view:", use_container_width=True, key="dl_unique_xlsx", type="primary")
+                    if etats_ifrs_res is None:
+                        st.info("Les états financiers IFRS (comptes convertis) ne sont pas ajoutés à ces rapports : ils exigent un bilan (actif et passif) et un CPC dans les documents importés.")
+                    elif st.session_state.get("annexe_ifrs_erreur"):
+                        st.warning("Les états financiers IFRS n'ont pas pu être ajoutés au rapport : " + st.session_state["annexe_ifrs_erreur"])
+                    else:
+                        st.caption("Le PDF (annexe, à la suite du rapport) et l'Excel (feuilles « IFRS … », après la synthèse) contiennent les cinq états financiers IFRS affichés ci-dessus.")
                 except Exception as e:
                     st.error(f"Rapport MaroIFRS indisponible : {e}")
 

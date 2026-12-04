@@ -506,6 +506,12 @@ def css_flottant() -> str:
             ".as-tete{display:flex;align-items:center;gap:.75rem;background:linear-gradient(135deg,#0A2A33,#0F4C5C);color:#FFFFFF;border-radius:14px;padding:.7rem .9rem;margin:0 0 .7rem 0;}"
             ".as-tete b{display:block;font-size:1.02rem;color:#FFFFFF;}.as-tete small{display:block;color:#D6E4E7;font-size:.78rem;line-height:1.3;}"
             ".as-av{flex:none;width:40px;height:40px;display:block;}.as-av svg{width:100%;height:100%;display:block;}"
+            "[data-testid='InputInstructions']{display:none !important;}"
+            ".st-key-assistant_saisie [data-testid='stColumn']{min-width:0 !important;}"
+            "@media(max-width:760px){.st-key-assistant_flottant{right:14px;bottom:14px;}.st-key-assistant_flottant button{width:56px !important;height:56px !important;min-height:56px !important;}"
+            "[data-testid='stPopoverBody']{width:94vw !important;max-height:82vh;}"
+            ".st-key-assistant_saisie button p{display:none !important;}.st-key-assistant_saisie button{padding:0 .9rem !important;min-width:3rem;}"
+            ".as-tete small{font-size:.74rem;}}"
             "@media print{.st-key-assistant_flottant{display:none !important;}}"
             "</style>")
 

@@ -102,6 +102,21 @@ def logo_complet_svg(hauteur=44, slogan=True, classe=""):
             % (classe, largeur, hauteur * largeur / 44, hauteur, " : conversion CGNC, IAS, IFRS" if slogan else "", _symbole(0, 2, 40), txt))
 
 
+def boutons_flottants(actif="", tr=lambda t: t):
+    """Boutons colorés fixés au bord droit de l'écran : accès direct aux espaces client et admin (liens data-maro-go, traités par le script d'interface)."""
+    icones = {
+        "client": '<path d="M4 8h16v11H4zM9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 13h16"/>',
+        "admin": '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+    }
+    liens = []
+    for p, cls in (("client", "c"), ("admin", "a")):
+        lib = tr(PAGES[p][0])
+        liens.append('<a href="#" class="%s%s" data-maro-go="%s" aria-label="%s" title="%s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+                     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg><span>%s</span></a>'
+                     % (cls, " on" if p == actif else "", p, escape(lib), escape(lib), icones[p], escape(lib)))
+    return '<div class="flt">%s</div>' % "".join(liens)
+
+
 def logo_barre():
     """Logo de la barre du haut : version complète (avec slogan) ou compacte (symbole + nom) selon la largeur de l'écran (voir CSS)."""
     return logo_complet_svg(44, True, "lg-full") + logo_complet_svg(40, False, "lg-compact")
@@ -726,6 +741,78 @@ html.rv-on .bn-in .bn-txt, html.rv-on .bn-in .bn-img {opacity: 1; transform: non
 @media (prefers-reduced-motion: reduce) {.st-key-onglets {overflow-x: auto !important;} .st-key-onglets_piste {animation: none !important;}}
 html.rv-on .st-key-barre .st-key-onglets .stButton button[kind="primary"]::after, html.rv-on .st-key-barre .st-key-onglets .stButton [data-testid="stBaseButton-primary"]::after {display: block !important;}
 #maro-ind {display: none !important;}
+/* ===== barre d'onglets défilante : défilement piloté par le script (vitesse constante, position conservée entre les rechargements) ===== */
+html.maro-def .st-key-onglets_piste {animation: none !important; will-change: transform; backface-visibility: hidden;}
+.st-key-onglets_piste {transform: translate3d(0,0,0);}
+
+/* ===== boutons flottants colorés à droite (espaces client et admin) ===== */
+.st-key-flottants {position: fixed !important; right: 0; top: 38%; z-index: 998; width: auto !important; margin: 0 !important; padding: 0 !important; gap: 0 !important;}
+[data-testid="stLayoutWrapper"]:has(> .st-key-flottants) {position: absolute !important; width: 0 !important; height: 0 !important; margin: 0 !important; padding: 0 !important;}
+.st-key-flottants [data-testid="stElementContainer"] {width: auto !important; margin: 0 !important;}
+.flt {display: flex; flex-direction: column; align-items: flex-end; gap: 0;}
+.flt a, .flt a:visited {position: relative; display: flex; align-items: center; justify-content: flex-start; flex-direction: row-reverse; width: 56px; height: 64px; overflow: hidden; text-decoration: none !important; color: #FFFFFF !important;
+  box-shadow: -4px 4px 14px rgba(18,38,43,.22); transition: width .28s cubic-bezier(.16,1,.3,1), filter .15s ease-out;}
+.flt a:first-child {border-top-left-radius: 12px;} .flt a:last-child {border-bottom-left-radius: 12px;}
+.flt a.c {background: #D6A85C; color: #0A2A33 !important;} .flt a.a {background: #0F4C5C;}
+.flt a.on {filter: brightness(1.08); box-shadow: -4px 4px 14px rgba(18,38,43,.22), inset 4px 0 0 #FFFFFF;}
+.flt a svg {flex: none; width: 56px; height: 28px; padding: 0; display: block;}
+.flt a span {flex: 1 1 auto; white-space: nowrap; font-weight: 700; font-size: .84rem; padding: 0 .2rem 0 1rem; opacity: 0; transition: opacity .2s ease-out;}
+.flt a:hover, .flt a:focus-visible {width: 178px;} .flt a:hover span, .flt a:focus-visible span {opacity: 1;}
+.flt a:focus-visible {outline: 2px solid #FFFFFF; outline-offset: -4px;}
+@media (max-width: 760px) {.flt a {width: 44px; height: 52px;} .flt a svg {width: 44px; height: 24px;} .flt a:hover, .flt a:focus-visible {width: 160px;}}
+@media (prefers-reduced-motion: reduce) {.flt a, .flt a span {transition: none;}}
+@media print {.st-key-flottants {display: none !important;}}
+
+/* ===== le message « Press Enter to submit form » (et « Press Ctrl+Enter ») ne s'affiche nulle part ===== */
+[data-testid="InputInstructions"], [data-testid="stTextInput"] [data-testid="InputInstructions"], [data-testid="stTextArea"] [data-testid="InputInstructions"], [data-testid="stForm"] [data-testid="InputInstructions"], [data-testid="stNumberInput"] [data-testid="InputInstructions"] {display: none !important; visibility: hidden !important;}
+
+/* ===== téléphones et petites tablettes : même élégance que sur ordinateur ===== */
+@media (max-width: 760px) {
+  :root {--marge: .85rem;}
+  html, body, .stApp {overflow-x: hidden !important;}
+  /* en-tête : menu ☰ (icône seule) · logo · langue ; la liste défilante des onglets est remplacée par le menu */
+  .st-key-barre [data-testid="stHorizontalBlock"] {flex-wrap: nowrap !important; overflow: visible !important; gap: .45rem !important; align-items: center !important;}
+  .st-key-barre [data-testid="stColumn"] {min-width: 0 !important;}
+  .st-key-barre [data-testid="stColumn"]:has(.st-key-onglets) {display: none !important;}
+  .st-key-barre [data-testid="stColumn"]:first-child {flex: 0 0 auto !important; width: auto !important;}
+  .st-key-barre [data-testid="stColumn"]:nth-child(2) {flex: 1 1 auto !important; width: auto !important;}
+  .st-key-barre [data-testid="stColumn"]:last-child {flex: 0 0 7.4rem !important; width: 7.4rem !important; min-width: 7.4rem !important; margin-left: auto !important;}
+  .st-key-nav_burger button {padding: 0 .65rem !important; min-width: 2.6rem;}
+  .st-key-nav_burger button p {display: none !important;}
+  .brand {padding: 0 .2rem !important;}
+  .brand .lg-full {display: none !important;} .brand .lg-compact {display: block !important;}
+  .st-key-langue_ui [data-baseweb="select"] > div {min-height: 2.4rem !important; font-size: .86rem;}
+  /* tiroir du menu : presque toute la largeur */
+  .st-key-tiroir {width: min(88vw, 340px) !important; max-width: 88vw !important;}
+  /* contenu */
+  [data-testid="stMainBlockContainer"] {padding-top: .6rem !important;}
+  .hero-t {font-size: clamp(1.7rem, 8vw, 2.2rem) !important;}
+  .hero-p {font-size: .98rem !important;}
+  .st-key-hero {padding: 1.6rem var(--marge) !important; min-height: 0 !important; height: auto !important;}
+  .st-key-hero .stButton button, .st-key-hero .stButton button p {white-space: normal !important;}
+  .stats {grid-template-columns: 1fr 1fr; gap: .7rem;}
+  .eq {grid-template-columns: 1fr 1fr; gap: .8rem;} .eq-prof {grid-template-columns: minmax(0, 260px);}
+  .tw {overflow-x: auto; -webkit-overflow-scrolling: touch;}
+  .tw table {min-width: 520px;}
+  .bn {border-radius: 16px; margin: .6rem 0 1rem 0;}
+  h1 {font-size: 1.55rem !important;} h2 {font-size: 1.3rem !important;} h3 {font-size: 1.12rem !important;}
+  [data-testid="stTabs"] [role="tablist"] {overflow-x: auto; scrollbar-width: none;}
+  [data-testid="stTabs"] button[role="tab"] {padding-left: .7rem; padding-right: .7rem; white-space: nowrap;}
+  [data-testid="stDataFrame"], [data-testid="stVegaLiteChart"], [data-testid="stArrowVegaLiteChart"] {max-width: 100%;}
+  input, textarea, [data-baseweb="select"] input {font-size: 16px !important;}          /* évite le zoom automatique sur iPhone */
+  .stButton button, [data-testid="stDownloadButton"] button, [data-testid="stFormSubmitButton"] button {min-height: 2.8rem;}
+  .st-key-hero .stButton button {min-height: 3rem;}
+  /* boutons flottants et assistant : plus compacts, ne cachent pas le contenu */
+  .st-key-flottants {top: auto; bottom: 6.2rem;}
+  .flt a {width: 42px; height: 48px;} .flt a svg {width: 42px; height: 22px;}
+  .flt a:hover, .flt a:focus-visible {width: 42px;} .flt a span {display: none;}
+  .pied {margin-bottom: 0 !important;}
+}
+@media (max-width: 400px) {
+  .stats {grid-template-columns: 1fr;} .eq {grid-template-columns: 1fr;}
+  .st-key-barre [data-testid="stColumn"]:last-child {flex-basis: 6.6rem !important; width: 6.6rem !important; min-width: 6.6rem !important;}
+}
+
 .st-key-barre .st-key-onglets .stButton button {transition: background-color .15s ease-out, border-color .15s ease-out;}
 
 /* ===== vidéo d'accueil : en bas de la page, bord à bord, plus haute ===== */
@@ -1174,11 +1261,29 @@ function lecture(){qa('.hero-vid').forEach(function(v){var h=v.parentElement,r=h
  var vis=r.top<window.innerHeight*.7&&r.bottom>window.innerHeight*.3;
  if(vis&&!v.__on){v.__on=1;v.classList.remove('fin');var p=v.play();if(p&&p.catch){p.catch(function(){v.classList.add('fin');});}}
  else if(!vis&&v.__on){v.__on=0;v.pause();}});}
-function ong(){var s=q('.st-key-onglets');if(!s){return;}if(!s.__ong){s.__ong=1;on(s,'wheel',function(e){if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){s.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});}
- var a=q('button[kind="primary"]',s)||q('[data-testid="stBaseButton-primary"]',s);if(a&&s.__act!==a.textContent){s.__act=a.textContent;var rs=s.getBoundingClientRect(),ra=a.getBoundingClientRect();s.scrollLeft+=(ra.left-rs.left)-(s.clientWidth-ra.width)/2;}}
+function ong(){
+ var D=window.__maroDef;if(!D){D=window.__maroDef={x:0,t:0,v:.045};}
+ if(D.stop){try{D.stop();}catch(e){}}
+ var go=true,raf=0;D.stop=function(){go=false;if(raf){window.cancelAnimationFrame(raf);}};
+ if(REDUIT){return;}
+ document.documentElement.classList.add('maro-def');
+ function tick(ts){if(!go){return;}raf=window.requestAnimationFrame(tick);
+  var s=q('.st-key-onglets'),p=q('.st-key-onglets_piste');if(!s||!p){D.t=0;return;}
+  var dt=D.t?Math.min(ts-D.t,48):0;D.t=ts;
+  var w=p.getBoundingClientRect().width/2;if(!(w>50)){return;}
+  if(!document.hidden&&!D.pause&&!s.matches(':hover')){D.x+=dt*D.v;}
+  D.x=((D.x%w)+w)%w;
+  p.style.transform='translate3d('+(-D.x).toFixed(2)+'px,0,0)';}
+ raf=window.requestAnimationFrame(tick);
+ offs.push(function(){go=false;if(raf){window.cancelAnimationFrame(raf);}document.documentElement.classList.remove('maro-def');});
+ on(document,'wheel',function(e){var s=e.target&&e.target.closest?e.target.closest('.st-key-onglets'):null;if(!s){return;}if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.shiftKey){D.x+=(e.deltaX||e.deltaY);e.preventDefault();}},{passive:false});
+}
+ong();
 function bannieres(){videos();lecture();qa('.bn').forEach(function(el){if(!el.__bn){el.__bn=1;el.classList.add('rv-t');io.observe(el);}});}
 var mt=null,mo=new window.MutationObserver(function(){if(mt){return;}mt=window.setTimeout(function(){mt=null;scan();bannieres();confirmer();placer();},60);});
 mo.observe(document.body,{childList:true,subtree:true,characterData:true});
+/* masque le badge de l'hébergeur (icône Streamlit et avatar GitHub, en bas à droite) dans la fenêtre parente, si le navigateur le permet */
+(function(){var cibles=[window,window.parent,window.top];cibles.forEach(function(w){try{var d=w.document;if(d&&!d.getElementById('maro-nobadge')){var s=d.createElement('style');s.id='maro-nobadge';s.textContent='[class*="viewerBadge"],[class*="ViewerBadge"],[class*="profileContainer"],[data-testid="appCreatorAvatar"],[class*="embeddedAppMetaInfoBar"],[data-testid="stAppDeployButton"],.stDeployButton,#MainMenu{display:none !important;}';d.head.appendChild(s);}}catch(e){}});})();
 scan();bannieres();document.documentElement.classList.add('rv-on');
 window.setTimeout(function(){qa('.rv-t:not(.rv-in)').forEach(function(el){var r=el.getBoundingClientRect();if(r.top<window.innerHeight&&r.bottom>0){el.classList.add('rv-in');}});},2500);
 

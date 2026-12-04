@@ -1,4 +1,4 @@
 # Collez ici l'adresse publique de MaroIFRS après le déploiement (une seule ligne, commençant par https://).
 # Exemple : https://maroifrs.streamlit.app
 # Tant que cette ligne est vide, le code QR n'est pas affiché dans l'application.
-https://maroifrs.streamlit.app/
+https://maroifrs.streamlit.app/?embed=true

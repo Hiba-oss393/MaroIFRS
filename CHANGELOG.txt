@@ -181,3 +181,14 @@ Controle des tests : 12 defauts introduits volontairement dans le code (calcul d
 taux 2026 applique avant 2026, cellule vide lue comme TVA deduite, etc.) : tous detectes par au moins un test.
 
 4 déc. : barre d'onglets défilante dans l'en-tête, Espace client et Espace admin (espaces.py), vidéo d'accueil en bas, pleine largeur et plus haute, bandeau des fonctionnalités retiré de l'accueil.
+
+4 décembre 2026 (soir) - États financiers IFRS complets après conversion
+- Nouveau module etats_ifrs.py : situation financière, résultat net, résultat global, variations des capitaux propres et flux de trésorerie
+  dans la présentation du modèle « États financiers consolidés types IFRS 2025 » (références IAS 1 / IAS 7 / IAS 33).
+- Page Conversion : ces cinq états remplacent le petit état de situation à 5 lignes ; l'ancienne présentation reste dans un volet repliable.
+- Flux de trésorerie : déduit des bilans N et N-1 quand le PDF d'états de synthèse porte les deux exercices ; sinon, motif affiché.
+- Rapports : les cinq états IFRS (comptes convertis) sont ajoutés au rapport PDF (annexe, pages supplémentaires) et au rapport Excel (cinq feuilles « IFRS ... » après la synthèse) par rapport_etats_ifrs.py ; le module de rapport de conformité reste inchangé.
+
+v8 : boutons flottants colorés à droite (Espace client / Espace admin) ; barre d'onglets défilante pilotée par script (vitesse constante, position conservée).
+
+v9 : « Press Enter to submit form » masqué partout ; affichage téléphone retravaillé (en-tête compact, menu, boutons, assistant).
