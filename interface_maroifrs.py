@@ -810,12 +810,30 @@ html.maro-sc [data-testid="stLayoutWrapper"]:has(> .st-key-barre) {background: r
 .st-key-barre[data-maro-pend="admin"] .st-key-nav_admin button::after {content: ""; position: absolute; left: 22%; right: 22%; bottom: 3px; height: 3px; border-radius: 3px; background: var(--or);}
 </style>"""
 
+_RACINE_APP = Path(__file__).resolve().parent
+_IGNORES = ("tests", "__pycache__", ".git", "node_modules")
+
+
+def trouver_fichier(nom, dossier_prevu=None):
+    """Chemin d'un fichier : d'abord dans son dossier prévu (assets/...), sinon n'importe où sous le dossier de l'application.
+    Cela évite qu'une photo déposée au mauvais endroit sur GitHub disparaisse de la page."""
+    if dossier_prevu is not None and (dossier_prevu / nom).is_file():
+        return dossier_prevu / nom
+    try:
+        for f in _RACINE_APP.rglob(nom):
+            if f.is_file() and not any(part in _IGNORES for part in f.relative_to(_RACINE_APP).parts):
+                return f
+    except OSError:
+        pass
+    return None
+
+
 def _police_inter():
     """@font-face de la police Inter (sous-ensemble latin, poids 400 à 800) intégrée à la page : aucune connexion Internet nécessaire."""
-    f = Path(__file__).resolve().parent / "assets" / "fonts" / "Inter-latin.woff"
+    f = trouver_fichier("Inter-latin.woff", Path(__file__).resolve().parent / "assets" / "fonts")
     try:
         b64 = base64.b64encode(f.read_bytes()).decode("ascii")
-    except OSError:
+    except (OSError, AttributeError):
         return ""
     return ("@font-face {font-family: 'Inter'; font-style: normal; font-weight: 400 800; font-display: swap; "
             "src: url(data:font/woff;base64,%s) format('woff');}" % b64)
@@ -828,6 +846,7 @@ CSS = CSS.replace("/*FONT_INTER*/", _police_inter(), 1)
 # Ces fonctions ne produisent que du texte (HTML). Elles n'importent pas Streamlit et ne lisent aucune donnée comptable.
 DOSSIER_IMAGES = Path(__file__).resolve().parent / "assets" / "images"
 _URI_IMAGES = {}
+
 
 # page -> photographie du bandeau de page (clé de bandeau() dans app.py)
 PHOTOS_PAGES = {
@@ -850,10 +869,10 @@ def image_uri(nom, vignette=False):
     """URI de données d'une photographie de assets/images/ (lue une seule fois par processus). Texte vide si le fichier est absent : la page s'affiche sans photo."""
     cle = (nom, bool(vignette))
     if cle not in _URI_IMAGES:
-        fichier = DOSSIER_IMAGES / (nom + ("_vignette" if vignette else "") + ".jpg")
+        fichier = trouver_fichier(nom + ("_vignette" if vignette else "") + ".jpg", DOSSIER_IMAGES)
         try:
             _URI_IMAGES[cle] = "data:image/jpeg;base64," + base64.b64encode(fichier.read_bytes()).decode("ascii")
-        except OSError:
+        except (OSError, AttributeError):
             _URI_IMAGES[cle] = ""
     return _URI_IMAGES[cle]
 
@@ -1149,7 +1168,7 @@ function scan(){qa(SEL).forEach(function(el){if(el.__rv||el.closest('.tk-view')|
  el.classList.add('rv-t');io.observe(el);});}
 function videos(){var H=q('.st-key-hero');if(H&&!q('.hero-vid',H)){var nv=document.createElement('video');nv.className='hero-vid';nv.src='app/static/accueil.mp4';nv.poster='app/static/accueil_poster.jpg';nv.muted=true;nv.defaultMuted=true;nv.setAttribute('muted','');nv.setAttribute('playsinline','');nv.setAttribute('aria-hidden','true');nv.preload='auto';H.insertBefore(nv,H.firstChild);}
  qa('.hero-vid').forEach(function(v){if(v.__v){return;}v.__v=1;v.muted=true;v.playsInline=true;v.loop=true;v.removeAttribute('autoplay');v.pause();
- v.addEventListener('ended',function(){try{v.currentTime=0;v.play();}catch(e){}});v.addEventListener('error',function(){var sc=CFG.secours;if(sc&&sc.video&&!v.__sec){v.__sec=1;var hh=v.parentElement;if(hh&&sc.poster){hh.style.backgroundImage='url("'+sc.poster+'")';}v.poster=sc.poster||'';v.src=sc.video;try{v.load();}catch(e){}return;}v.classList.add('fin');});});}
+ v.addEventListener('ended',function(){try{v.currentTime=0;v.play();}catch(e){}});v.addEventListener('error',function(){var sc=CFG.secours;v.__i=v.__i||0;if(sc&&sc.video&&v.__i<sc.video.length){var k=v.__i++;var hh=v.parentElement;if(hh&&sc.poster&&sc.poster[k]){hh.style.backgroundImage='url("'+sc.poster[k]+'")';}v.poster=(sc.poster&&sc.poster[k])||'';v.src=sc.video[k];try{v.load();}catch(e){}return;}v.classList.add('fin');});});}
 /* la vidéo démarre quand la zone d'accueil est visible à l'écran (et se rejoue au retour) ; sans lecture possible : photo fixe */
 function lecture(){qa('.hero-vid').forEach(function(v){var h=v.parentElement,r=h?h.getBoundingClientRect():null;if(!r||!r.height){return;}
  var vis=r.top<window.innerHeight*.7&&r.bottom>window.innerHeight*.3;
@@ -1236,8 +1255,11 @@ window.__maroUI={off:function(){offs.forEach(function(f){try{f();}catch(e){}});t
 
 # Copie publique de la vidéo d'accueil : utilisée seulement si le dossier static de l'application n'est pas servi (ex. réglage .streamlit/config.toml absent
 # sur l'hébergement). Elle exige un dépôt GitHub public ; sans elle, l'accueil garde simplement la photo fixe.
-VIDEO_SECOURS = "https://raw.githubusercontent.com/Hiba-oss393/verification-etats-synthese/main/static/accueil.mp4"
-POSTER_SECOURS = "https://raw.githubusercontent.com/Hiba-oss393/verification-etats-synthese/main/static/accueil_poster.jpg"
+_DEPOTS = ("Hiba-oss393/MaroIFRS", "Hiba-oss393/verification-etats-synthese")
+_RAW = "https://raw.githubusercontent.com/%s/main/%s"
+# adresses de secours essayées dans l'ordre si app/static/ ne répond pas : dossier static/ du dépôt, puis fichier posé à la racine
+VIDEO_SECOURS = [_RAW % (d, r) for d in _DEPOTS for r in ("static/accueil.mp4", "accueil.mp4")]
+POSTER_SECOURS = [_RAW % (d, r) for d in _DEPOTS for r in ("static/accueil_poster.jpg", "accueil_poster.jpg")]
 
 
 def reveal_html(ordre=None, libelles=None):

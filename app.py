@@ -39,7 +39,7 @@ import transformation_comptes as tcomp
 
 try:
     from PIL import Image as _PILImage
-    _ICONE_ONGLET = _PILImage.open(Path(__file__).resolve().parent / "assets" / "images" / "favicon.png")      # logo MaroIFRS dans l'onglet du navigateur
+    _ICONE_ONGLET = _PILImage.open(ui.trouver_fichier("favicon.png", Path(__file__).resolve().parent / "assets" / "images"))      # logo MaroIFRS dans l'onglet du navigateur
 except Exception:
     _ICONE_ONGLET = None
 st.set_page_config(page_title="MaroIFRS - CGNC vers IAS/IFRS", page_icon=_ICONE_ONGLET, layout="wide", initial_sidebar_state="collapsed")

@@ -33,7 +33,11 @@ ENCADRANT = {"nom": "Abdelghani ESSAHLI", "role": "Professeur chercheur à l'ENC
 def _uri(fichier):
     if not fichier:
         return ""
-    chemin = DOSSIER / fichier
+    try:
+        import interface_maroifrs as _ui
+        chemin = _ui.trouver_fichier(fichier, DOSSIER) or (DOSSIER / fichier)
+    except ImportError:
+        chemin = DOSSIER / fichier
     try:
         mime = "image/png" if chemin.suffix.lower() == ".png" else "image/jpeg"
         return "data:%s;base64,%s" % (mime, base64.b64encode(chemin.read_bytes()).decode("ascii"))
