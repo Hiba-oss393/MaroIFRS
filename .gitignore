@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+historique.json
+donnees_assistant/
+qr_maroifrs.*
+.streamlit/secrets.toml
+donnees_espaces/

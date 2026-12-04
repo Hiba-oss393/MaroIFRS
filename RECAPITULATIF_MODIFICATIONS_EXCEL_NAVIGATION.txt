@@ -1,0 +1,50 @@
+MAROIFRS - CORRECTION EXCEL, ANIMATIONS, FLUIDITE ET NAVIGATION AU CLAVIER (24 novembre 2026)
+================================================================================================
+Base : MaroIFRS_ANIMATIONS.zip. Aucune fonctionnalité, page ou module supprimé ; moteur comptable / fiscal / IAS-IFRS non modifié.
+
+1. FICHIERS MODIFIES / AJOUTES
+Ajoutés : excel_texte.py ; tests/test_excel_libelles.py, test_navigation_clavier.py, test_animations_visibles.py, test_perf_navigation.py.
+Modifiés : app.py (protection Excel, boutons relais, rapports à la demande, appel du script) ; rapport_conformite.py (2 lignes : import + protection avant enregistrement) ;
+interface_maroifrs.py (CSS d'animation, script d'interface, marqueur de page) ; traductions_en.txt ; verifier_dependances.py ;
+tests/harness_streamlit.py (clé optionnelle « session » pour choisir la page) ; tests/test_interface.py, test_i18n_photos.py, test_animations_services.py, test_modele_et_rapports.py (adaptés, sans affaiblir les contrôles).
+
+2. BUG #NOM? (EXCEL)
+Cause : openpyxl enregistre comme FORMULE toute chaîne qui commence par « = ». Les libellés « = Résultat comptable avant impôt », « = Résultat fiscal brut »,
+« = Résultat fiscal net (base imposable) » (tableau de passage fiscal, app.py) étaient écrits en formules ; Excel affichait #NOM? (LibreOffice : Err:509, reproduit).
+Correction : excel_texte.proteger_textes() repasse en TEXTE (type chaîne + apostrophe invisible) toute cellule-chaîne enregistrée comme formule, juste avant l'enregistrement,
+dans les 5 points d'écriture Excel : rapport des résultats, rapport détaillé, écritures proposées, modèle de comptes officiels. Montants, calculs, formats inchangés.
+Le modèle de balance (seule source de formules voulues : SOMME) n'est pas touché. Les autres rapports ont été examinés : aucun autre libellé ne commence par « = ».
+Vérifié : les 3 libellés sont du texte, montants égaux à ceux du moteur fiscal, aucune formule dans les rapports, LibreOffice ne signale aucune erreur.
+
+3. ANIMATIONS (interface_maroifrs.py)
+Avant : décalage 22 px, 0,55 s, cartes à 3 px de soulèvement. Après : apparition 38-46 px en 0,8 s (courbe « expo-out »), cascade 90 ms, titre du hero glissant de la gauche,
+filet orange qui se trace sous les titres de section, icônes des cartes avec effet « pop », survol des cartes (-6 px + ombre) et des boutons, transition de page 0,55 s,
+barre de progression de lecture. Après l'apparition les transitions passent à 0,22 s (survol réactif) et will-change est retiré. Seuls opacité / transformation sont animées.
+Un seul observateur de défilement et un seul script pour toute la page ; prefers-reduced-motion respecté ; mesuré dans Chromium (mobile 390 px : pas de défilement horizontal,
+aucune transformation résiduelle après l'animation).
+
+4. FLUIDITE
+- Navigation : le changement de page s'affiche IMMEDIATEMENT dans le navigateur (le serveur Streamlit confirme ensuite, la page réelle est lue dans un marqueur de la feuille de style),
+  au clic comme au clavier ; l'onglet visé est surligné sans attendre.
+- Rapports PDF / Excel : n'étaient pas utiles hors page Résultats mais étaient reconstruits à chaque exécution complète ; ils ne sont désormais construits que sur la page Résultats
+  (puis mémorisés par st.cache_data). Un clic sur Résultats déclenche une exécution complète uniquement si les rapports n'ont pas été préparés.
+- Mesure (simulateur, sans cache Streamlit, même balance) : exécution complète hors Résultats 0,77 s -> 0,30 s (-61 %) ; sur Résultats 0,75 s (inchangé). Hors simulateur, les rapports déjà
+  mémorisés coûtaient surtout le calcul d'empreinte à chaque exécution : ce coût disparaît aussi hors Résultats. Je n'ai PAS pu chronométrer sous Streamlit réel.
+- Données, résultats et saisies : conservés (les pages restent dans la page web ; changer de page ne relance que le fragment de navigation).
+
+5. NAVIGATION AU CLAVIER
+Flèche droite / gauche : page suivante / précédente dans l'ordre réel (barre : Accueil, Transformation, Résultats, Tableau de bord ; puis menu ☰ : Normes, Contrôle fiscal, Calculateurs,
+Consolidation, Historique, À propos, Contact), sans souris ni clic. Mécanisme : script injecté dans la page parente (survit à la recréation du composant, une seule installation) +
+11 boutons relais invisibles (st-key-kb_*) qui exécutent la MÊME fonction que la barre (aller_depuis_barre) : l'état Streamlit est donc réellement synchronisé, pas seulement l'apparence.
+Pastille « Page · n / 11 » et annonce vocale (aria-live). Aux extrémités : aucun changement ni erreur. Ignoré : champs de saisie, zones de texte, listes, curseurs, tableaux, onglets internes,
+fenêtres de dialogue, touches avec Alt / Ctrl / Maj / Méta.
+
+6. TESTS : avant 87 réussis / 0 échec / 3 ignorés ; après 105 réussis / 0 échec / 3 ignorés (les 3 ignorés exigent Streamlit réel).
+Dans un vrai Chromium (maquette de la structure de l'application) : flèches droite / gauche, plusieurs onglets, extrémités, saisie préservée, champs et tableaux inchangés, clic souris,
+recréation du composant (pas de doublon), apparitions au défilement, mobile 390 px.
+
+7. LIMITES NON VERIFIEES
+- Application non lancée sous Streamlit réel (non installable ici) : à essayer sur votre PC : flèches, clic sur Résultats (une exécution complète la première fois), menu ☰, langue FR/EN.
+- Le script suppose que le composant HTML peut atteindre la page parente (cas standard de Streamlit local et Cloud) ; sinon les animations et les flèches sont simplement inactives.
+- Les chronométrages sont ceux du simulateur, pas du navigateur réel.
+- Les rapports PDF / Excel restent en français (comme demandé précédemment).

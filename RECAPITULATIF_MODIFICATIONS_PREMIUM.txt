@@ -1,0 +1,39 @@
+MAROIFRS - EVOLUTION VISUELLE PREMIUM ET EXPERIENCE UTILISATEUR (29 novembre 2026)
+=================================================================================
+Base : MaroIFRS_EXCEL_NAVIGATION.zip. Aucun module, page ou fonctionnalité supprimé. Moteur comptable, fiscal, IAS/IFRS, consolidation, rapports,
+imports/exports et historique : fichiers NON modifiés (comparaison fichier par fichier avec la base).
+
+1. FICHIERS MODIFIES / AJOUTES
+Modifiés : interface_maroifrs.py (CSS, script d'interface unique, pied de page) ; app.py (présentation seulement, voir 2) ; traductions_en.txt (nouveaux textes) ;
+tests/test_animations_visibles.py (adapté à l'animation horizontale, mêmes contrôles de fond). Ajouté : tests/test_evolution_premium.py (5 tests).
+
+2. CE QUI A CHANGE
+- Barre supérieure : DEFAUT CORRIGE - elle ne restait pas en haut (le « sticky » était posé sur un conteneur de 62 px ; mesuré -591 px au défilement dans la version d'origine).
+  Désormais réellement fixe, réduite après 24 px de défilement (62 -> 50 px, hystérésis), ombre renforcée, ligne orange de progression (existante, vérifiée),
+  indicateur orange animé sous l'onglet actif (suit aussi la page visée avant confirmation du serveur), transition de page horizontale dont le sens suit la navigation.
+- Espacements accueil : barre -> carrousel 46 -> 12 px ; carrousel -> bande défilante 32 -> 13 px. Carrousel : 430 px, inchangé.
+  Cause : le composant HTML invisible du script ajoutait un intervalle de 16 px ; il est maintenant dans un conteneur hors flux (app.py : st.container(key="rvhote")).
+- Animations : horizontales (gauche par défaut, droite en alternance pour les cartes/blocs), fondu seul pour tableaux et graphiques, 0,55 s, 28 px, cascade 70 ms ;
+  filet orange sous les titres de section conservé ; carrousel et bande défilante non touchés ; prefers-reduced-motion respecté (vérifié : aucune animation).
+- Cartes : survol -4 px, ombre plus nette, bordure verte (orange pour KPI et cartes d'action), titre qui change de couleur, icône qui grossit. Cartes informatives non transformées en boutons.
+- Tableau de bord / KPI : hiérarchie titre / valeur / statut ; compteur animé jusqu'à la valeur réelle (le texte d'origine est toujours rétabli ; aucune valeur calculée par le script).
+  Statuts déduits de valeurs DEJA calculées : Constats (0 = vert, sinon « À examiner »), Qualité des données (Bonne/Moyenne/Faible déjà définies par l'application), Erreurs, À vérifier.
+  Aucun taux de conformité ajouté ou modifié.
+- Notifications : teinte par type (succès, information, attention, erreur), entrée horizontale ; ne dépendent plus du défilement : jamais masquées.
+- Pages : accent propre (Transformation orange, Résultats/Tableau de bord/Consolidation verts, Contrôle fiscal orange), progression en étapes reliées (aussi avant import), graphiques du tableau de bord en cartes.
+- Pied de page : logo, présentation, liens vers les 4 pages principales (même bascule immédiate que la barre), CGNC / IAS-IFRS / IFRIC-SIC, contact existant. PAS de numéro de version : l'application n'en définit pas.
+
+3. TESTS
+Avant : 108 réussis / 0 échec / 0 ignoré (pandas 2.3, Streamlit 1.67 réel). Après : 113 réussis / 0 échec / 0 ignoré.
+Le test d'animation modifié encodait l'ancien comportement vertical (38-46 px, 0,8 s) que vous avez demandé de remplacer ; il vérifie maintenant le nouveau (horizontal, court), avec les mêmes contrôles de fond
+(opacité/transformation seulement, rien de coûteux, mouvement réduit).
+Vérifications dans Chromium sur l'application Streamlit RÉELLE : espacements ; barre fixe au défilement (top 0) et réduite ; ligne de progression ; indicateur animé ; clic Résultats ;
+liens du pied de page ; flèche gauche du clavier ; menu ☰ ; import d'une balance d'exemple puis KPI (valeurs finales identiques, statuts cohérents) ; mobile 390 px sans défilement horizontal ;
+alternance gauche/droite ; prefers-reduced-motion ; bascule FR -> EN (pied de page et barre traduits) ; aucune erreur JavaScript.
+
+4. LIMITES / A SAVOIR
+- Avec pandas 3.0, 5 tests du grand livre échouent (expression régulière avec \u00a0 refusée par le moteur de texte) : problème préexistant, non lié à l'interface, fichier non modifié. requirements.txt : pandas < 3 recommandé.
+- Non contrôlé visuellement page par page : Contrôle fiscal, Consolidation, Historique, À propos, Contact (couvertes par les tests automatiques et la navigation, pas par captures). Rapports PDF/Excel : couverts par les tests existants uniquement.
+- Les chronométrages n'ont pas été refaits sous navigateur réel ; aucune mesure de performance n'est annoncée.
+- Le compteur ne s'applique qu'aux valeurs commençant par un nombre ; les autres s'affichent directement.
+- Le script suppose que le composant HTML atteint la page parente (cas standard) ; sinon animations, barre réduite et indicateur sont inactifs, la barre fixe et les styles restent.
