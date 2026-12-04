@@ -4846,7 +4846,6 @@ with t_apropos:
         _qc.markdown('<div style="max-width:210px;border-radius:14px;overflow:hidden;box-shadow:0 4px 16px rgba(10,42,51,.18)">' + mobile_qr.qr_svg(_url_pub, 6)
                      + '</div>', unsafe_allow_html=True)
         _qt.markdown(f"Scannez le code avec l'appareil photo de votre téléphone, ou ouvrez l'adresse suivante :\n\n**[{_url_pub}]({_url_pub})**")
-        _qt.caption("Ne téléversez pas de données réelles de clients sur une adresse publique : utilisez des données de démonstration.")
     entete("Limites", "À savoir avant d'utiliser les résultats")
     st.markdown('<div class="panel">' + liste([
         "Les résultats sont une aide : ils doivent être validés par un expert-comptable.",
